@@ -1,0 +1,312 @@
+#!/usr/bin/env python3.11
+"""Run the three Vision2Web L1 conditions with one protocol."""
+import argparse
+from contextlib import contextmanager
+import fcntl
+import json
+import os
+from pathlib import Path
+import runpy
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+ROOT = Path(__file__).resolve().parent
+ACTOR = ROOT / "actor"
+PORTABLE = ACTOR / "local_qwen38/portable_l1"
+CONFIG = PORTABLE / "config.json"
+TASKS = ROOT / "configs/vision2web-l1-100.txt"
+MODES = {"no-h": None, "h0": "H0", "h1": "H1"}
+TERMINAL = {"success", "failed", "timeout"}
+JUDGE_KEY = "V2W_VISUAL_API_KEY"
+
+
+def read_json(path):
+    return json.loads(path.read_text())
+
+
+def json_bytes(value):
+    return (json.dumps(value, indent=2) + "\n").encode()
+
+
+def freeze(path, data):
+    """Publish identical settings once, including when two conditions start together."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=path.parent) as temp:
+        temp.write(data)
+        temp.flush()
+        try:
+            os.link(temp.name, path)
+        except FileExistsError:
+            if path.read_bytes() != data:
+                raise ValueError(f"Saved comparison settings differ at {path}. Select a new runs directory.")
+
+
+class Run:
+    def __init__(self, site_file, mode):
+        site_file = site_file.expanduser().resolve()
+        self.site = read_json(site_file)
+        storage = (site_file.parent / Path(self.site["storage_root"]).expanduser()).resolve()
+        # Preserve the invoked path of each venv Python (it can be a symlink).
+        self.paths = {k: Path(os.path.abspath(storage / Path(v).expanduser()))
+                      for k, v in self.site["paths"].items()}
+        self.mode = mode
+        self.base = self.paths["runs"] / mode
+        self.output = self.base / "inference"
+        self.protocol = self.paths["runs"] / "_protocol"
+        self.actor = read_json(CONFIG)
+        self.tasks = TASKS.read_text().splitlines()
+        if len(self.tasks) != 100 or len(set(self.tasks)) != 100:
+            raise ValueError(f"Expected the ordered list of 100 distinct official L1 tasks at {TASKS}")
+        self.h = ROOT / "harnesses" / MODES[mode] if MODES[mode] else None
+        c = self.site["container"]
+        if c["engine"] not in ("podman", "docker"):
+            raise ValueError("container.engine must be podman or docker")
+        judge = self.site["judge"]
+        if judge["model"] != "gemini-3-pro-preview":
+            raise ValueError("The official judge is gemini-3-pro-preview")
+        self.env = {
+            "V2W_ROOT": ACTOR, "V2W_CONFIG": CONFIG, "V2W_TASK_LIST": TASKS,
+            "V2W_OUTPUT": self.output, "V2W_ACTOR_MODEL": self.actor["model"],
+            "V2W_H0_DIR": self.h or "", "V2W_H_PIP_CACHE": self.paths["pip_cache"],
+            "V2W_MODEL_DIR": self.paths["model"], "V2W_DATASETS_DIR": self.paths["datasets"],
+            "V2W_PYTHON": self.paths["benchmark_python"], "V2W_VLLM_PYTHON": self.paths["vllm_python"],
+            "V2W_API_KEY_FILE": self.paths["local_key"], "V2W_IMAGE_ARCHIVE": self.paths["image_archive"],
+            "V2W_CONTAINER_ENGINE": c["engine"], "V2W_CONTAINER_BIN": c["binary"],
+            "V2W_SANDBOX_IMAGE": c["image"],
+            "V2W_ACTOR_HOST": c["actor_host"] or ("10.0.2.2" if c["engine"] == "podman" else "host.docker.internal"),
+            "V2W_VISUAL_BASE_URL": judge["base_url"], "V2W_VISUAL_MODEL": judge["model"],
+            "V2W_VISUAL_API_STYLE": "chat_completions", "V2W_JUDGE_WORKERS": judge["workers"],
+        }
+        for k, name in {"partition":"PARTITION","account":"ACCOUNT","qos":"QOS","cpus":"CPUS","memory":"MEM"}.items():
+            self.env["V2W_SLURM_" + name] = self.site["slurm"][k]
+
+    def site_bytes(self):
+        return "".join(f"{k}={shlex.quote(str(v))}\n" for k, v in self.env.items()).encode()
+
+    def settings(self):
+        return {"condition": self.mode, "tasks": str(TASKS), "task_count": len(self.tasks),
+                "model": self.actor["model"], "gpu_count": self.actor["gpu_count"],
+                "tensor_parallel_size": self.actor["tensor_parallel_size"],
+                "workers_per_replica": self.actor["workers_per_replica"],
+                "actor_seconds": self.actor["task_timeout_seconds"], "allocation_seconds": self.actor["wall_seconds"],
+                "harness": str(self.h) if self.h else None, "harness_mounts": [] if not self.h else [
+                    ["orchestrator.md", "/workspace/CLAUDE.md", "ro"],
+                    ["capabilities", "/workspace/.claude/skills", "ro"]],
+                "dataset": str(self.paths["datasets"]), "inference": str(self.output),
+                "evaluation": str(self.base/"evaluation"), "judge": self.site["judge"]}
+
+    def comparison_environment(self):
+        return {"datasets": str(self.paths["datasets"]), "model": str(self.paths["model"]),
+                "container": self.site["container"]}
+
+    def evaluation_protocol(self):
+        for name, current in (("judge.json", self.site["judge"]),
+                              ("environment.json", self.comparison_environment())):
+            saved = self.protocol / name
+            if saved.is_file() and read_json(saved) != current:
+                raise ValueError(f"Site settings differ from the saved comparison at {saved}")
+        if (self.protocol / "actor.json").is_file():
+            self.env.update(V2W_CONFIG=self.protocol/"actor.json", V2W_TASK_LIST=self.protocol/"tasks.txt")
+            source = ACTOR / "vision2web/evaluation/prompts.py"
+            if (self.protocol/"evaluation-prompts.py").read_bytes() != source.read_bytes():
+                raise ValueError("Evaluation prompt differs from the saved comparison protocol")
+
+    def freeze_inference(self):
+        freeze(self.protocol / "actor.json", CONFIG.read_bytes())
+        freeze(self.protocol / "tasks.txt", TASKS.read_bytes())
+        freeze(self.protocol / "judge.json", json_bytes(self.site["judge"]))
+        freeze(self.protocol / "environment.json", json_bytes(self.comparison_environment()))
+        freeze(self.protocol / "evaluation-prompts.py", (ACTOR/"vision2web/evaluation/prompts.py").read_bytes())
+        prompt = runpy.run_path(str(ACTOR/"vision2web/inference/prompts.py"))["WEBPAGE_PROMPT"]
+        freeze(self.protocol / "actor-prompt.txt", prompt.encode())
+        freeze(self.protocol / "runtime-claude.md", (PORTABLE/"runtime-claude.md").read_bytes())
+        self.env.update(V2W_CONFIG=self.protocol/"actor.json", V2W_TASK_LIST=self.protocol/"tasks.txt")
+        if self.h:
+            dst = self.base / "h-used"
+            if not dst.exists():
+                with tempfile.TemporaryDirectory(dir=self.base) as tmp:
+                    snap = Path(tmp)/"H"
+                    shutil.copytree(self.h, snap)
+                    snap.rename(dst)
+            def contents(directory):
+                return {p.relative_to(directory): (p.stat().st_mode, p.read_bytes())
+                        for p in directory.rglob("*") if p.is_file()}
+            if contents(dst) != contents(self.h):
+                raise ValueError(f"Saved harness {dst} differs from {self.h}. Select a new runs directory.")
+            self.env["V2W_H0_DIR"] = dst
+        path = self.base/"site.env"
+        freeze(path, self.site_bytes())
+        return path
+
+    def complete(self):
+        path = self.output/"report.json"
+        if not path.is_file():
+            state_file = self.output / "_control/state.json"
+            if not state_file.exists():
+                return False
+            state = read_json(state_file)["projects"]
+            if set(state) != set(self.tasks) or any(r["status"] not in TERMINAL for r in state.values()):
+                return False
+            # An allocation can end between persisting its last receipt and publishing its report.
+            report = runpy.run_path(str(PORTABLE / "actor_report.py"))
+            rows = report["collect"](self.output, self.actor["model"], self.tasks)
+            report["check_finished"](rows)
+            report["write_json"](path, rows)
+        rows = read_json(path)
+        return ([r["id"] for r in rows] == self.tasks
+                and all(r["status"] in TERMINAL for r in rows))
+
+
+@contextmanager
+def controller_lock(base):
+    base.mkdir(parents=True, exist_ok=True)
+    with (base/"controller.lock").open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise RuntimeError(f"Another inference controller is active at {base}")
+        yield lock
+
+
+def child_env(*, scoring=False, downloading=False):
+    # sbatch exports the client environment; keep judge and download credentials off Actor nodes.
+    env = dict(os.environ)
+    for key in list(env):
+        if key.endswith("_OPENAI_API_KEY"):
+            env.pop(key)
+        elif key.startswith("V2W_") and key not in ("V2W_PODMAN_ROOT","V2W_PODMAN_RUNROOT","V2W_PODMAN_STORAGE_DRIVER",
+                                                   "V2W_TORCH_BACKEND","V2W_BOOTSTRAP_PYTHON"):
+            env.pop(key)
+    for key in ("OPENAI_API_KEY", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CODEX_API_KEY"):
+        env.pop(key, None)
+    if not downloading:
+        for key in ("HF_TOKEN", "HUGGING_FACE_HUB_TOKEN"):
+            env.pop(key, None)
+    if scoring and JUDGE_KEY in os.environ:
+        env[JUDGE_KEY] = os.environ[JUDGE_KEY]
+    return env
+
+
+def existing_job(control):
+    path = control/"slurm-job-id"
+    if not path.exists():
+        return None
+    job = path.read_text().strip().split(";")[0]
+    if not job.isdigit():
+        raise ValueError(f"Invalid recorded Slurm job at {path}")
+    return job
+
+
+def queued(job):
+    ids = subprocess.check_output(["squeue","--me","--noheader","--format=%A"], text=True)
+    return job in ids.split()
+
+
+def infer(run, once):
+    with controller_lock(run.base) as lock:
+        site = run.freeze_inference()
+        if run.complete():
+            print(f"Completed 100 tasks: {run.output/'report.json'}")
+            return
+        control = run.output/"_control"
+        job = existing_job(control)
+        if job and queued(job):
+            print(f"Waiting for existing Slurm job {job}", flush=True)
+            while queued(job):
+                time.sleep(30)
+            if run.complete():
+                return
+            marker = control/"submissions"/f"{job}.exit"
+            progress_path = run.output / "progress.json"
+            progress = read_json(progress_path) if progress_path.is_file() else {}
+            if (not marker.is_file() or marker.read_text().strip() != "75"
+                    or progress.get("stop_reason") != "allocation_deadline"):
+                raise RuntimeError(f"Recorded job {job} stopped before completion. Inspect {control} and rerun after repair.")
+            if once:
+                return
+        while True:
+            command = [str(PORTABLE/"submit.sh"), str(site), "--wait"]
+            print(shlex.join(command), flush=True)
+            result = subprocess.run(command, env=child_env(), pass_fds=(lock.fileno(),))
+            if result.returncode == 0 and run.complete():
+                return
+            path = run.output/"progress.json"
+            progress = read_json(path) if path.is_file() else {}
+            if result.returncode == 75 and progress.get("stop_reason") == "allocation_deadline":
+                if once:
+                    print("Allocation drained; rerun infer for the remaining tasks.")
+                    return
+                print("Allocation drained; submitting the remaining tasks.", flush=True)
+                continue
+            raise RuntimeError(f"Submission exited {result.returncode}, stop_reason={progress.get('stop_reason')}. "
+                               f"See {run.output/'logs'} and {control}; fix the cause and repeat the command.")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    local = ROOT/"configs/site.local.json"
+    parser.add_argument("--site", type=Path, default=local if local.exists() else ROOT/"configs/site.example.json")
+    sub = parser.add_subparsers(dest="action", required=True)
+    s = sub.add_parser("setup", help="Install environments, fetch pinned resources or build the Actor image")
+    s.add_argument("stage", choices=["all","benchmark","vllm","data","model","image"])
+    for action in ("infer","evaluate","preflight","status"):
+        p = sub.add_parser(action)
+        p.add_argument("mode", choices=MODES)
+        if action == "infer":
+            p.add_argument("--once", action="store_true", help="Stop after one allocation")
+        if action == "evaluate":
+            p.add_argument("--check", action="store_true", help="Inspect inputs without deploying or calling the judge")
+            p.add_argument("--retry-judge-errors", action="store_true", help="Retry previously failed judge calls")
+        if action == "preflight":
+            p.add_argument("--task", help="One official task, defaults to the first")
+            p.add_argument("--output", type=Path, help="Fresh directory for the CPU fixture")
+        if action != "status":
+            p.add_argument("--dry-run", action="store_true")
+    s.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args()
+    run = Run(args.site, getattr(args,"mode","no-h"))
+    if args.action == "status":
+        for path in (run.output/"_control/slurm-job-id", run.output/"progress.json"):
+            print(path.read_text().strip() if path.exists() else f"No record at {path}")
+        return
+    if args.action == "infer":
+        if args.dry_run:
+            print(json.dumps(run.settings(),indent=2))
+            print(shlex.join([str(PORTABLE/"submit.sh"), str(run.base/"site.env"), "--wait"]))
+            return
+        infer(run,args.once)
+        return
+    with tempfile.TemporaryDirectory(prefix="v2w-site-") as tmp:
+        site = Path(tmp)/"site.env"
+        if args.action == "setup":
+            command=[PORTABLE/"setup.sh",site,args.stage]
+        elif args.action == "preflight":
+            task = args.task or run.tasks[0]
+            if task not in run.tasks:
+                raise ValueError(f"Unknown official task {task}")
+            output = (args.output or run.base/"cpu-preflight"/task).resolve()
+            command=[PORTABLE/"preflight.sh",site,task,"--output",output]
+        else:
+            run.evaluation_protocol()
+            command=[PORTABLE/"evaluate.sh",site,"--input",run.output,"--output",run.base/"evaluation",
+                     "--tasks",run.env["V2W_TASK_LIST"],"--check" if args.check else "--run"]
+            if args.retry_judge_errors:
+                command.append("--retry-judge-errors")
+        site.write_bytes(run.site_bytes())
+        if args.dry_run:
+            print(json.dumps(run.settings(), indent=2))
+            print(shlex.join("SITE_ENV" if a == site else str(a) for a in command))
+            return
+        subprocess.run(command,check=True,env=child_env(scoring=args.action=="evaluate" and not args.check,
+                                                        downloading=args.action=="setup" and args.stage in ("all","data","model")))
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as error:
+        sys.exit(str(error))

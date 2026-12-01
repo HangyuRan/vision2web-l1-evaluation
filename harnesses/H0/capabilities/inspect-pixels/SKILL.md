@@ -1,0 +1,26 @@
+---
+name: inspect-pixels
+description: Measure a raster reference or render when screenshot reproduction requires exact crop coordinates, color samples, element bounds, separator runs, or text-row extents.
+---
+
+Use this before estimating layout values from a scaled preview and when a render differs in a specific region. For broad live-page comparison use `compare-viewports`. For a CSS box or the font used by the browser use `probe-page`.
+
+Set `CAPABILITIES` to the directory containing the installed capability folders. Create a JSON array with one record per region. Supply unique filename-safe names and native image coordinates. For example, `regions.json` could contain
+
+```json
+[
+  {"name":"bar","box":[0,0,320,56],"scale":2},
+  {"name":"text","box":[24,56,296,172],"mask":{"mode":"dark","threshold":90,"min_fraction":0.05},"scale":2},
+  {"name":"separator","box":[5,172,315,230],"mask":{"mode":"near","color":"#dddddd","threshold":12,"min_fraction":0.8}}
+]
+```
+
+```bash
+python3 "$CAPABILITIES/inspect-pixels/scripts/inspect_pixels.py" reference.jpg --regions regions.json --out crops > measurements.json
+```
+
+A box is `[left, top, right, bottom]` with right and bottom excluded. Omit it to inspect the full image. Each region reports median RGB and its most frequent exact colors. Set `colors` to adjust the palette count or to zero to skip it. Optional `scale` writes a PNG with nearest-neighbor enlargement or antialiased reduction.
+
+A mask returns the total matched pixel count, an absolute bounding box, and half-open row and column runs in source coordinates. With `dark` use luminance at or below the threshold, with `light` use luminance above it. `near` matches a color within the threshold in every RGB channel and `far` inverts this. Use `min_fraction` to control the matched share of each row or column, default 0.01. Empty masks yield a null box and empty runs. Restrict the box when unrelated content contaminates a mask. For a uniform fill, sample a small interior box away from text and antialiased edges.
+
+JPEG compression, antialiasing, and overlapping colors can distort measurements. A mask describes pixels and has no knowledge of components or text. The tool reads the first raster frame and ignores alpha when converting to RGB. Split long references into named crops when a preview downscales them.

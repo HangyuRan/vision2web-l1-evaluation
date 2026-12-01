@@ -1,0 +1,8 @@
+# Direct dependencies pinned to the baseline environment; native wheels are
+# selected for the installation host. Install the bundled repository separately.
+click==8.5.1
+PyYAML==6.0.3
+openai==3.49.0
+playwright==1.65.0
+Pillow==13.0.0
+huggingface_hub==2.4.0

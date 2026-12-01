@@ -1,0 +1,52 @@
+{
+  "id": "inspect-pixels",
+  "description": "Measure selected regions of raster references and rendered screenshots.",
+  "scope": [
+    "page",
+    "component",
+    "element"
+  ],
+  "dependencies": [],
+  "interfaces": [
+    {
+      "entrypoint": "scripts/inspect_pixels.py",
+      "protocol": "cli",
+      "inputs": {
+        "image": {
+          "type": "string",
+          "description": "Raster image path."
+        },
+        "--regions": {
+          "type": "string",
+          "description": "Path to a JSON array of named regions with optional boxes, palette size, crop scale, and mask settings."
+        },
+        "--out": {
+          "type": "string",
+          "description": "Output directory for optional crops."
+        }
+      },
+      "outputs": {
+        "stdout": {
+          "type": "object",
+          "description": "JSON image size and named region statistics, including palette, mask results and crop paths as applicable."
+        },
+        "crops": {
+          "type": "array",
+          "description": "Optional scaled PNG files."
+        }
+      }
+    }
+  ],
+  "limitations": [
+    "First frame only. Uses source pixel coordinates and ignores transparency.",
+    "Threshold matches require a sufficiently specific region."
+  ],
+  "runtime_requirements": {
+    "packages": [
+      "Pillow>=12.1"
+    ],
+    "commands": [
+      "python3"
+    ]
+  }
+}

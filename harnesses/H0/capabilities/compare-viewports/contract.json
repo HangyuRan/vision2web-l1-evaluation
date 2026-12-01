@@ -1,0 +1,67 @@
+{
+  "id": "compare-viewports",
+  "description": "Capture responsive browser cases and produce reference, actual and difference panels with drift metrics.",
+  "scope": [
+    "website",
+    "page",
+    "component",
+    "element"
+  ],
+  "dependencies": [
+    "probe-page"
+  ],
+  "interfaces": [
+    {
+      "entrypoint": "scripts/compare_viewports.py",
+      "protocol": "cli",
+      "inputs": {
+        "--spec": {
+          "type": "string",
+          "description": "Probe spec extended with reference paths and optional named inspection boxes per case."
+        },
+        "--out": {
+          "type": "string",
+          "description": "Directory for capture manifest, comparison manifest and PNGs."
+        },
+        "--browser": {
+          "type": "string",
+          "description": "Optional Chromium executable passed to probe-page."
+        },
+        "--threshold": {
+          "type": "integer",
+          "description": "Per-pixel max-channel difference threshold, default 30."
+        },
+        "--row-fraction": {
+          "type": "number",
+          "description": "Minimum changed fraction for a row to be reported, default 0.05."
+        }
+      },
+      "outputs": {
+        "stdout": {
+          "type": "string",
+          "description": "Path to comparison.json."
+        },
+        "manifest": {
+          "type": "object",
+          "description": "Per-case size drift, overlapping-region diff statistics, row bands, panel paths and capture manifest path."
+        },
+        "panels": {
+          "type": "array",
+          "description": "Reference, capture and amplified difference PNG panels at native scale."
+        }
+      }
+    }
+  ],
+  "limitations": [
+    "Pixel comparisons use coordinate overlap and do not align or resize.",
+    "Metrics are diagnostic. Only capture and operational errors fail the command."
+  ],
+  "runtime_requirements": {
+    "packages": [
+      "Pillow>=10"
+    ],
+    "commands": [
+      "python3"
+    ]
+  }
+}

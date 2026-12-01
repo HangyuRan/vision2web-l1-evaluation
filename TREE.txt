@@ -1,0 +1,136 @@
+vision2web-l1-evaluation/
+├── actor/
+│   ├── local_qwen38/
+│   │   ├── level1/
+│   │   │   ├── evaluation/
+│   │   │   │   └── evaluate.py
+│   │   │   ├── runner.py
+│   │   │   └── scheduler.py
+│   │   └── portable_l1/
+│   │       ├── bin/
+│   │       │   └── docker
+│   │       ├── tests/
+│   │       │   ├── sse_fixture.py
+│   │       │   ├── test_batch.py
+│   │       │   ├── test_eval_aggregation.py
+│   │       │   ├── test_scheduler.py
+│   │       │   └── test_task_clock_cpu.py
+│   │       ├── _env.sh
+│   │       ├── actor_report.py
+│   │       ├── baseline-environment-benchmark.txt
+│   │       ├── baseline-environment-vllm.txt
+│   │       ├── batch.sh
+│   │       ├── common.py
+│   │       ├── config.json
+│   │       ├── Dockerfile
+│   │       ├── download.py
+│   │       ├── evaluate.py
+│   │       ├── evaluate.sh
+│   │       ├── h_dependencies.py
+│   │       ├── image-versions.json
+│   │       ├── inference.py
+│   │       ├── launch.sh
+│   │       ├── preflight.py
+│   │       ├── preflight.sh
+│   │       ├── requirements-benchmark.txt
+│   │       ├── requirements-vllm.txt
+│   │       ├── runtime-claude.md
+│   │       ├── serve.sh
+│   │       ├── setup.sh
+│   │       ├── submit.sh
+│   │       └── worker.py
+│   ├── vision2web/
+│   │   ├── analyze/
+│   │   │   ├── __init__.py
+│   │   │   └── analyzer.py
+│   │   ├── core/
+│   │   │   ├── __init__.py
+│   │   │   ├── config.py
+│   │   │   ├── constants.py
+│   │   │   ├── dataset.py
+│   │   │   ├── logger.py
+│   │   │   ├── sandbox.py
+│   │   │   └── utils.py
+│   │   ├── evaluation/
+│   │   │   ├── __init__.py
+│   │   │   ├── engine.py
+│   │   │   ├── functional_tester.py
+│   │   │   ├── prompts.py
+│   │   │   └── visual_scorer.py
+│   │   ├── inference/
+│   │   │   ├── adapters/
+│   │   │   │   ├── __init__.py
+│   │   │   │   ├── base.py
+│   │   │   │   └── claude_code.py
+│   │   │   ├── __init__.py
+│   │   │   ├── engine.py
+│   │   │   └── prompts.py
+│   │   └── __init__.py
+│   └── setup.py
+├── configs/
+│   ├── site.example.json
+│   └── vision2web-l1-100.txt
+├── harnesses/
+│   ├── H0/
+│   │   ├── capabilities/
+│   │   │   ├── compare-viewports/
+│   │   │   │   ├── scripts/
+│   │   │   │   │   └── compare_viewports.py
+│   │   │   │   ├── contract.json
+│   │   │   │   └── SKILL.md
+│   │   │   ├── inspect-fonts/
+│   │   │   │   ├── scripts/
+│   │   │   │   │   └── inspect_fonts.py
+│   │   │   │   ├── contract.json
+│   │   │   │   └── SKILL.md
+│   │   │   ├── inspect-pixels/
+│   │   │   │   ├── scripts/
+│   │   │   │   │   └── inspect_pixels.py
+│   │   │   │   ├── contract.json
+│   │   │   │   └── SKILL.md
+│   │   │   ├── prepare-static-launch/
+│   │   │   │   ├── scripts/
+│   │   │   │   │   └── prepare_static_launch.py
+│   │   │   │   ├── contract.json
+│   │   │   │   └── SKILL.md
+│   │   │   └── probe-page/
+│   │   │       ├── scripts/
+│   │   │       │   └── probe_page.py
+│   │   │       ├── contract.json
+│   │   │       └── SKILL.md
+│   │   └── orchestrator.md
+│   └── H1/
+│       ├── capabilities/
+│       │   ├── compare-viewports/
+│       │   │   ├── scripts/
+│       │   │   │   └── compare_viewports.py
+│       │   │   ├── contract.json
+│       │   │   └── SKILL.md
+│       │   ├── inspect-fonts/
+│       │   │   ├── scripts/
+│       │   │   │   └── inspect_fonts.py
+│       │   │   ├── contract.json
+│       │   │   └── SKILL.md
+│       │   ├── inspect-pixels/
+│       │   │   ├── scripts/
+│       │   │   │   └── inspect_pixels.py
+│       │   │   ├── contract.json
+│       │   │   └── SKILL.md
+│       │   ├── prepare-static-launch/
+│       │   │   ├── scripts/
+│       │   │   │   └── prepare_static_launch.py
+│       │   │   ├── contract.json
+│       │   │   └── SKILL.md
+│       │   └── probe-page/
+│       │       ├── scripts/
+│       │       │   └── probe_page.py
+│       │       ├── contract.json
+│       │       └── SKILL.md
+│       └── orchestrator.md
+├── tests/
+│   └── test_l1.py
+├── .gitignore
+├── l1
+├── README.md
+├── THIRD_PARTY.md
+└── TREE.txt

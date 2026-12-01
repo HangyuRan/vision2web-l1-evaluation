@@ -1,0 +1,31 @@
+{
+  "storage_root": "../../vision2web-l1-work",
+  "paths": {
+    "runs": "runs",
+    "datasets": "datasets",
+    "model": "models/Qwen3.8-27B",
+    "benchmark_python": "venvs/benchmark/bin/python",
+    "vllm_python": "venvs/vllm/bin/python",
+    "local_key": "private/vllm.key",
+    "image_archive": "images/vision2web-l1.tar",
+    "pip_cache": "cache/h-pip"
+  },
+  "container": {
+    "engine": "podman",
+    "binary": "",
+    "image": "localhost/vision2web-l1:cc2.1.221",
+    "actor_host": ""
+  },
+  "slurm": {
+    "partition": "",
+    "account": "",
+    "qos": "",
+    "cpus": 32,
+    "memory": "128G"
+  },
+  "judge": {
+    "model": "gemini-3-pro-preview",
+    "base_url": "https://generativelanguage.googleapis.com/v1beta/openai/",
+    "workers": 2
+  }
+}

@@ -1,0 +1,57 @@
+{
+  "id": "inspect-fonts",
+  "description": "Identify local font metadata, coverage and private-use glyphs before applying faces.",
+  "scope": [
+    "shared",
+    "element"
+  ],
+  "dependencies": [],
+  "interfaces": [
+    {
+      "entrypoint": "scripts/inspect_fonts.py",
+      "protocol": "cli",
+      "inputs": {
+        "paths": {
+          "type": "array",
+          "description": "One or more font files or directories scanned recursively."
+        },
+        "--text": {
+          "type": "string",
+          "description": "Optional text to check for missing cmap entries."
+        },
+        "--atlas-dir": {
+          "type": "string",
+          "description": "Optional directory for labeled BMP private-use glyph sheets."
+        },
+        "--glyph-size": {
+          "type": "integer",
+          "description": "Optional glyph size in pixels, default 32."
+        }
+      },
+      "outputs": {
+        "stdout": {
+          "type": "object",
+          "description": "JSON fonts array with metadata, Unicode range coverage, missing characters, optional atlas paths, or a per-font error."
+        },
+        "atlases": {
+          "type": "array",
+          "description": "Optional labeled PNG glyph sheets."
+        }
+      }
+    }
+  ],
+  "limitations": [
+    "Unicode cmap coverage alone does not establish browser use or shaping.",
+    "Atlases cover BMP private-use mappings at default variation coordinates."
+  ],
+  "runtime_requirements": {
+    "packages": [
+      "fonttools>=4.50",
+      "Brotli>=1.1",
+      "Pillow>=10"
+    ],
+    "commands": [
+      "python3"
+    ]
+  }
+}

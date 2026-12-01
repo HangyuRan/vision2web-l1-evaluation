@@ -1,0 +1,58 @@
+{
+  "id": "probe-page",
+  "description": "Capture served page states and collect Chromium layout, font, runtime and network diagnostics.",
+  "scope": [
+    "website",
+    "page",
+    "component",
+    "element"
+  ],
+  "dependencies": [],
+  "interfaces": [
+    {
+      "entrypoint": "scripts/probe_page.py",
+      "protocol": "cli",
+      "inputs": {
+        "--spec": {
+          "type": "string",
+          "description": "JSON path containing URL, timeout and named cases with viewport, optional actions, assertions and CSS selectors."
+        },
+        "--out": {
+          "type": "string",
+          "description": "Output directory for probe.json and screenshots."
+        },
+        "--browser": {
+          "type": "string",
+          "description": "Optional Chromium executable path or command, default chromium."
+        }
+      },
+      "outputs": {
+        "stdout": {
+          "type": "string",
+          "description": "Path to the JSON probe manifest."
+        },
+        "manifest": {
+          "type": "object",
+          "description": "Each case's success or error, assertions completed, runtime diagnostics and, when captured, document metrics, element measurements and screenshot path."
+        },
+        "screenshots": {
+          "type": "array",
+          "description": "One PNG for each successful case."
+        }
+      }
+    }
+  ],
+  "limitations": [
+    "Chrome DevTools measurements refer to ordinary top-level DOM and the first CSS match.",
+    "Full-page Chromium screenshots use CSS viewport dimensions and device scale factor 1."
+  ],
+  "runtime_requirements": {
+    "packages": [
+      "playwright>=1.51,<2"
+    ],
+    "commands": [
+      "python3",
+      "chromium"
+    ]
+  }
+}
