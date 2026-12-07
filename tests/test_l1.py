@@ -1,4 +1,4 @@
-"""Exercise the three-condition controller with local files and simulated Slurm receipts."""
+"""Exercise the four-condition controller with local files and simulated Slurm receipts."""
 from contextlib import redirect_stdout
 from importlib.machinery import SourceFileLoader
 from importlib.util import module_from_spec, spec_from_loader
@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+from subprocess import run as run_command
 import sys
 import tempfile
 import unittest
@@ -42,7 +43,7 @@ class ControllerTests(unittest.TestCase):
             controller.main()
 
     def test_modes_freeze_one_protocol_and_use_independent_harnesses_and_outputs(self):
-        runs = [controller.Run(self.site, mode) for mode in ('no-h', 'h0', 'h1')]
+        runs = [controller.Run(self.site, mode) for mode in ('no-h', 'h0', 'h1', 'h2')]
         for run in runs:
             with controller.controller_lock(run.base):
                 self.assertEqual(run.freeze_inference(), run.base / 'site.env')
@@ -61,19 +62,61 @@ class ControllerTests(unittest.TestCase):
                                  (run.h / 'orchestrator.md').read_bytes())
                 self.assertTrue((snap / 'capabilities').is_dir())
         self.assertEqual(len({r.protocol for r in runs}), 1)
-        self.assertEqual(len({r.output for r in runs}), 3)
+        self.assertEqual(len({r.output for r in runs}), 4)
         protocol = runs[0].protocol
         self.assertEqual((protocol / 'tasks.txt').read_bytes(), controller.TASKS.read_bytes())
         self.assertEqual((protocol / 'actor.json').read_bytes(), controller.CONFIG.read_bytes())
         self.assertEqual((protocol / 'evaluation-prompts.py').read_bytes(),
                          (controller.ACTOR / 'vision2web/evaluation/prompts.py').read_bytes())
         self.assertEqual(controller.read_json(protocol / 'judge.json'), runs[0].site['judge'])
-        h0, h1 = runs[1:]
+        h0, h1, h2 = runs[1:]
+        mounts = [['orchestrator.md', '/workspace/CLAUDE.md', 'ro'],
+                  ['capabilities', '/workspace/.claude/skills', 'ro']]
+        for run in (h0, h1):
+            self.assertEqual(run.settings()['harness_mounts'], mounts)
+        self.assertEqual(h2.settings()['harness_mounts'], mounts + [
+            ['settings.json', '/root/.claude/settings.json', 'ro'],
+            ['hooks', '/workspace/.claude/hooks', 'ro']])
+        for file in ('settings.json', 'hooks/delivery_checkpoint.py'):
+            self.assertEqual((h2.base / 'h-used' / file).read_bytes(), (ROOT / 'harnesses/H2' / file).read_bytes())
+        self.assertEqual((protocol / 'runtime-claude.md').read_bytes(),
+                         (controller.PORTABLE / 'runtime-claude.md').read_bytes())
         (h0.base / 'h-used/orchestrator.md').write_text('changed snapshot')
         with self.assertRaisesRegex(ValueError, 'Saved harness'):
             h0.freeze_inference()
         self.assertEqual((h1.base / 'h-used/orchestrator.md').read_bytes(),
                          (h1.h / 'orchestrator.md').read_bytes())
+
+    def test_hook_mount_boundary_survives_inference_snapshot(self):
+        run = controller.Run(self.site, 'h2')
+        run.h = self.site.parent / 'H'
+        hooks = run.h / 'hooks'
+        hooks.mkdir(parents=True)
+        (run.h / 'orchestrator.md').touch()
+        (run.h / 'capabilities').mkdir()
+        (run.h / 'settings.json').symlink_to(self.site)
+        (hooks / 'checkpoint.py').symlink_to('../orchestrator.md')
+        with controller.controller_lock(run.base):
+            run.freeze_inference()
+        snapshot = run.base / 'h-used'
+        env = dict(os.environ, V2W_CONTAINER_ENGINE='docker', V2W_CONTAINER_BIN='/bin/echo',
+                   V2W_STREAM_LOG_DIR=str(self.site.parent), V2W_H0_DIR=str(snapshot))
+
+        def create():
+            return run_command([controller.PORTABLE / 'bin/docker', 'create', 'image'],
+                               env=env, capture_output=True, text=True)
+
+        result = create()
+        self.assertEqual(result.returncode, 2)
+        self.assertIn('H mount source must resolve inside H', result.stderr)
+        (snapshot / 'settings.json').unlink()
+        result = create()
+        self.assertEqual(result.returncode, 2)
+        self.assertIn('Hook symlink must stay inside', result.stderr)
+        (snapshot / 'hooks/checkpoint.py').unlink()
+        result = create()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(f'{snapshot}/hooks:/workspace/.claude/hooks:ro', result.stdout)
 
     def test_allocation_deadline_resubmits_then_reuses_terminal_report(self):
         run = controller.Run(self.site, 'no-h')

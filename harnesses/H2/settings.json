@@ -1,0 +1,7 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [{"hooks": [{"type": "command", "command": "python3 /workspace/.claude/hooks/delivery_checkpoint.py", "timeout": 3}]}],
+    "PostToolUse": [{"matcher": "Bash|Edit|Write|Read|TaskOutput", "hooks": [{"type": "command", "command": "python3 /workspace/.claude/hooks/delivery_checkpoint.py", "timeout": 3}]}],
+    "Stop": [{"hooks": [{"type": "command", "command": "python3 /workspace/.claude/hooks/delivery_checkpoint.py", "timeout": 3}]}]
+  }
+}

@@ -1,0 +1,92 @@
+{
+  "id": "inspect-pixels",
+  "description": "Measure selected regions of raster references and rendered screenshots.",
+  "scope": [
+    "page",
+    "component",
+    "element"
+  ],
+  "dependencies": [],
+  "interfaces": [
+    {
+      "entrypoint": "scripts/inspect_pixels.py",
+      "protocol": "cli",
+      "inputs": {
+        "image": {
+          "type": "string",
+          "description": "Raster image path."
+        },
+        "--regions": {
+          "type": "string",
+          "description": "JSON array of named native-coordinate regions with optional palette, scale, mask, per-row bounds, run thresholds and masked palette."
+        },
+        "--out": {
+          "type": "string",
+          "description": "Output directory for optional crops."
+        },
+        "--crop": {
+          "type": "array",
+          "description": "Repeatable NAME:LEFT,TOP,RIGHT,BOTTOM in place of --regions, emitting native-scale crops."
+        }
+      },
+      "outputs": {
+        "stdout": {
+          "type": "object",
+          "description": "JSON image size and named region statistics, including palette, mask results and crop paths as applicable."
+        },
+        "crops": {
+          "type": "array",
+          "description": "Optional scaled PNG files."
+        }
+      }
+    },
+    {
+      "entrypoint": "scripts/inspect_pixels.py",
+      "protocol": "python-import",
+      "inputs": {
+        "crop_box.image": {
+          "type": "object",
+          "description": "Pillow image to crop."
+        },
+        "crop_box.box": {
+          "type": "array",
+          "description": "Half-open integer coordinates [left, top, right, bottom]."
+        },
+        "measure_mask.crop": {
+          "type": "object",
+          "description": "Pillow RGB crop to measure."
+        },
+        "measure_mask.options": {
+          "type": "object",
+          "description": "Mask mode, color as applicable, threshold, row thresholds, and optional bounds and palette settings."
+        },
+        "measure_mask.origin": {
+          "type": "array",
+          "description": "Native [left, top] origin for the crop, default [0, 0]."
+        }
+      },
+      "outputs": {
+        "crop_box": {
+          "type": "object",
+          "description": "Validated Pillow crop."
+        },
+        "measure_mask": {
+          "type": "object",
+          "description": "Mask count, bounds, row and column runs, optional per-row-run boxes and masked palette."
+        }
+      }
+    }
+  ],
+  "limitations": [
+    "First frame only. Uses source pixel coordinates and ignores transparency.",
+    "Threshold matches require a sufficiently specific region."
+  ],
+  "runtime_requirements": {
+    "packages": [
+      "Pillow>=12.1"
+    ],
+    "commands": [
+      "python3"
+    ]
+  }
+}

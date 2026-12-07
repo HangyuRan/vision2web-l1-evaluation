@@ -1,0 +1,90 @@
+{
+  "id": "compare-viewports",
+  "description": "Compare live or saved responsive browser cases with raster references, including independent landmark boxes.",
+  "scope": [
+    "website",
+    "page",
+    "component",
+    "element"
+  ],
+  "dependencies": [
+    "probe-page",
+    "inspect-pixels"
+  ],
+  "interfaces": [
+    {
+      "entrypoint": "scripts/compare_viewports.py",
+      "protocol": "cli",
+      "inputs": {
+        "--spec": {
+          "type": "string",
+          "description": "Probe spec with references, optional named diff regions and separately positioned masked landmarks per case."
+        },
+        "--out": {
+          "type": "string",
+          "description": "Directory for capture manifest, comparison manifest and PNGs."
+        },
+        "--browser": {
+          "type": "string",
+          "description": "Optional Chromium executable passed to probe-page."
+        },
+        "--threshold": {
+          "type": "integer",
+          "description": "Per-pixel max-channel difference threshold, default 30."
+        },
+        "--row-fraction": {
+          "type": "number",
+          "description": "Minimum changed fraction for a row to be reported, default 0.05."
+        },
+        "--case": {
+          "type": "array",
+          "description": "Repeatable case name selector. Defaults to all cases."
+        },
+        "--captures": {
+          "type": "string",
+          "description": "Optional existing probe.json next to its PNG files. Names and viewports must match selected spec cases."
+        },
+        "--reference": {
+          "type": "array",
+          "description": "Repeatable NAME=IMAGE path relative to cwd, used with --captures in place of --spec."
+        },
+        "--run-timeout": {
+          "type": "number",
+          "description": "Optional live-browser deadline in seconds forwarded to probe-page."
+        }
+      },
+      "outputs": {
+        "stdout": {
+          "type": "string",
+          "description": "Path to comparison.json."
+        },
+        "manifest": {
+          "type": "object",
+          "description": "Per-case size drift, pixel metrics, row bands, paired landmark measurements, panel paths and capture manifest path."
+        },
+        "panels": {
+          "type": "array",
+          "description": "Native-scale difference panels and paired reference and actual landmark crops."
+        },
+        "stderr": {
+          "type": "string",
+          "description": "Case status and size drift, plus full-image changed fraction and panel path when available."
+        }
+      }
+    }
+  ],
+  "limitations": [
+    "Pixel comparisons use coordinate overlap and do not align or resize.",
+    "Metrics are diagnostic. Only capture and operational errors fail the command.",
+    "Landmark masks measure each image independently. Use the crops to identify corresponding lines.",
+    "In --reference mode the caller pairs screenshots and inputs by case name and verifies intended state and viewport."
+  ],
+  "runtime_requirements": {
+    "packages": [
+      "Pillow>=10"
+    ],
+    "commands": [
+      "python3"
+    ]
+  }
+}

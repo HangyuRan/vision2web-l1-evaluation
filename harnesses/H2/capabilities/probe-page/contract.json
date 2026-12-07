@@ -1,0 +1,79 @@
+{
+  "id": "probe-page",
+  "description": "Capture served page states and collect Chromium layout, font, runtime and network diagnostics.",
+  "scope": [
+    "website",
+    "page",
+    "component",
+    "element"
+  ],
+  "dependencies": [],
+  "interfaces": [
+    {
+      "entrypoint": "scripts/probe_page.py",
+      "protocol": "cli",
+      "inputs": {
+        "--spec": {
+          "type": "string",
+          "description": "JSON path containing URL, timeout and named cases with viewport, optional actions, assertions and CSS selectors."
+        },
+        "--out": {
+          "type": "string",
+          "description": "Output directory for probe.json and screenshots."
+        },
+        "--browser": {
+          "type": "string",
+          "description": "Optional Chromium executable path or command, default chromium."
+        },
+        "--case": {
+          "type": "array",
+          "description": "Repeatable case name selector. Defaults to all cases."
+        },
+        "--url": {
+          "type": "string",
+          "description": "Default-state page URL. Use with --viewport in place of --spec."
+        },
+        "--viewport": {
+          "type": "array",
+          "description": "Repeatable NAME:WIDTHxHEIGHT for the quick capture."
+        },
+        "--run-timeout": {
+          "type": "number",
+          "description": "Positive overall browser-worker deadline in seconds, default 60."
+        }
+      },
+      "outputs": {
+        "stdout": {
+          "type": "string",
+          "description": "Path to the JSON probe manifest."
+        },
+        "manifest": {
+          "type": "object",
+          "description": "Per-case status, requested viewport, evidence from the browser, and screenshot path on success."
+        },
+        "screenshots": {
+          "type": "array",
+          "description": "One PNG for each successful case."
+        },
+        "stderr": {
+          "type": "string",
+          "description": "A short summary per case with status and first error or HTTP status, document size, overflow, broken images and error counts."
+        }
+      }
+    }
+  ],
+  "limitations": [
+    "Chrome DevTools measurements refer to ordinary top-level DOM and the first CSS match.",
+    "Full-page Chromium screenshots use CSS viewport dimensions and device scale factor 1.",
+    "Use distinct output directories for concurrent captures."
+  ],
+  "runtime_requirements": {
+    "packages": [
+      "playwright>=1.51,<2"
+    ],
+    "commands": [
+      "python3",
+      "chromium"
+    ]
+  }
+}

@@ -1,0 +1,62 @@
+{
+  "id": "prepare-static-launch",
+  "description": "Generate a self-contained Bash and Python 3 launcher that verifies readiness and leaves a static site running.",
+  "scope": [
+    "website"
+  ],
+  "dependencies": [],
+  "interfaces": [
+    {
+      "entrypoint": "scripts/prepare_static_launch.py",
+      "protocol": "cli",
+      "inputs": {
+        "--project": {
+          "type": "string",
+          "description": "Existing directory to receive start.sh."
+        },
+        "--root": {
+          "type": "string",
+          "description": "Static root relative to project containing index.html, default current project."
+        },
+        "--port": {
+          "type": "integer",
+          "description": "Required HTTP port."
+        },
+        "--bind": {
+          "type": "string",
+          "description": "Optional bind address, either 127.0.0.1 or 0.0.0.0."
+        },
+        "--startup-timeout": {
+          "type": "number",
+          "description": "Optional readiness window in seconds, default 5."
+        },
+        "--bootstrap-python": {
+          "type": "string",
+          "description": "Optional apt mode installs Python 3 when missing on a root target with apt-get and reachable repositories."
+        }
+      },
+      "outputs": {
+        "stdout": {
+          "type": "string",
+          "description": "Path to the generated launcher."
+        },
+        "start.sh": {
+          "type": "string",
+          "description": "Executable launcher, independent of the capability library, reporting the URL and the child PID and log for new launches."
+        }
+      }
+    }
+  ],
+  "limitations": [
+    "Requires an existing static index.html and Bash. Default mode requires Python 3.",
+    "Optional Python setup requires a root apt-based target and reachable repositories.",
+    "No framework build, SPA route fallback or production server."
+  ],
+  "runtime_requirements": {
+    "packages": [],
+    "commands": [
+      "python3",
+      "bash"
+    ]
+  }
+}

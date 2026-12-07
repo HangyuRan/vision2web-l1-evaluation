@@ -24,6 +24,8 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else None
 
 skills = Path('/workspace/.claude/skills')
+settings = Path('/root/.claude/settings.json')
+hooks = Path('/workspace/.claude/hooks')
 native = Path('/root/.claude/skills/playwright-cli/SKILL.md')
 instructions = Path('/root/.claude/CLAUDE.md')
 orchestrator = Path('/workspace/CLAUDE.md')
@@ -31,13 +33,15 @@ mount_points = {fields[4]: fields[5].split(',') for fields in
                 (line.split() for line in Path('/proc/self/mountinfo').read_text().splitlines())}
 print(json.dumps({
     'orchestrator_sha256': digest(orchestrator),
+    'settings_sha256': digest(settings),
+    'hooks_sha256': {str(p.relative_to(hooks)): digest(p) for p in hooks.rglob('*') if p.is_file()},
     'project_skills_present': skills.is_dir(),
     'contracts_sha256': {p.parent.name: digest(p) for p in sorted(skills.glob('*/contract.json'))},
     'native_playwright_skill_path': str(native),
     'native_playwright_skill_sha256': digest(native),
     'runtime_instructions_path': str(instructions),
     'runtime_instructions_sha256': digest(instructions),
-    'read_only_mounts': sorted(str(p) for p in (skills, instructions, orchestrator)
+    'read_only_mounts': sorted(str(p) for p in (skills, instructions, orchestrator, settings, hooks)
                                if 'ro' in mount_points.get(str(p), []))
 }))
 """
@@ -51,6 +55,8 @@ async def check_mounts(sandbox, workspace, harness):
     read_only = {'/root/.claude/CLAUDE.md'}
     orchestrator_digest = None
     contracts = {}
+    hook_digests = {}
+    expected = {}
     if harness:
         root = Path(harness)
         orchestrator, skills = root / 'orchestrator.md', root / 'capabilities'
@@ -60,13 +66,22 @@ async def check_mounts(sandbox, workspace, harness):
         contracts = {p.parent.name: hashlib.sha256(p.read_bytes()).hexdigest()
                      for p in skills.glob('*/contract.json')}
         read_only.update(['/workspace/CLAUDE.md', '/workspace/.claude/skills'])
-    expected = {
+        if (root / 'settings.json').is_file():
+            expected['settings_sha256'] = hashlib.sha256((root / 'settings.json').read_bytes()).hexdigest()
+            read_only.add('/root/.claude/settings.json')
+        hooks = root / 'hooks'
+        if hooks.is_dir():
+            hook_digests = {str(p.relative_to(hooks)): hashlib.sha256(p.read_bytes()).hexdigest()
+                            for p in hooks.rglob('*') if p.is_file()}
+            read_only.add('/workspace/.claude/hooks')
+    expected.update({
+        'hooks_sha256': hook_digests,
         'orchestrator_sha256': orchestrator_digest,
         'project_skills_present': bool(harness),
         'contracts_sha256': contracts,
         'runtime_instructions_sha256': hashlib.sha256((HERE / 'runtime-claude.md').read_bytes()).hexdigest(),
         'read_only_mounts': sorted(read_only),
-    }
+    })
     for field, value in expected.items():
         if observed[field] != value:
             raise RuntimeError(f'Unexpected Actor container {field}: expected {value}, found {observed[field]}')
