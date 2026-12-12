@@ -1,0 +1,103 @@
+#!/usr/bin/env python3.11
+"""Run the 100 Vision2Web Level 1 webpage tasks."""
+import argparse
+import hashlib
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+from shards import ACTOR, PORTABLE, SITE, TASKS, Run, clean_env, collect, status, submit
+
+
+def positive_seconds(value):
+    if not value.isascii() or not value.isdecimal() or int(value) < 1:
+        raise argparse.ArgumentTypeError('expected a positive integer')
+    return int(value)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest='action', required=True)
+    for action in ('preflight','submit','status','collect','evaluate'):
+        p = sub.add_parser(action)
+        p.add_argument('mode')
+        if action in ('submit','preflight'):
+            p.add_argument('--h',type=Path)
+            p.add_argument('--timeout', type=positive_seconds, metavar='SECONDS',
+                           help='Set the per-task Actor timeout for this run mode')
+        if action == 'preflight':
+            p.add_argument('--task',default='saskatoon')
+        if action == 'evaluate':
+            p.add_argument('--project', choices=TASKS.read_text().splitlines(),
+                           help='Verify one project in a separate output directory')
+            p.add_argument('--retry-errors',action='store_true')
+    args = parser.parse_args()
+    run = Run(args.mode,getattr(args,'h',None))
+    if args.action == 'status':
+        return status(run)
+    if args.action == 'collect':
+        return collect(run)
+    output = run.base/'inference'
+    h = None
+    assets = None
+    if args.action in ('preflight', 'submit'):
+        from preflight import validate
+
+        if args.action == 'preflight' and args.task not in run.tasks:
+            raise ValueError(f'Unknown webpage preflight task: {args.task}')
+
+        def validate_run(env, tasks):
+            nonlocal assets
+            assets = validate(env, tasks)
+
+        h = run.prepare(args.timeout, validate_run)
+        if args.action == 'submit':
+            return submit(run)
+    env = run.env(TASKS, output, h)
+    scoring = args.action == 'evaluate'
+    env = {**clean_env(scoring),**env}
+    env.update(PATH=str(PORTABLE/'bin')+os.pathsep+env['PATH'],PYTHONPATH=str(ACTOR))
+    if not scoring:
+        from preflight import preflight
+        if 'V2W_JOB_PODMAN_DIR' in os.environ:
+            env['V2W_JOB_PODMAN_DIR'] = os.environ['V2W_JOB_PODMAN_DIR']
+        preflight(env, run.tasks, args.task, run.base/'cpu-preflight'/args.task, assets=assets)
+        return 0
+    if not (output/'report.json').is_file():
+        raise ValueError('Collect all thirteen shards before evaluation.')
+    name = f'v2w-eval-{os.getuid()}'
+    scratch = Path(os.environ.get('SLURM_TMPDIR') or '/tmp')
+    if len(os.fsencode(scratch / name / 'run')) > 50:
+        scratch = Path('/tmp')
+    store = scratch / name
+    tag = hashlib.sha256(os.fsencode(run.base)).hexdigest()[:12]
+    if run.site['container']['engine'] == 'docker':
+        tag += f'-{os.getpid()}'
+    env.update(V2W_PODMAN_ROOT=str(store/'storage'), V2W_PODMAN_RUNROOT=str(store/'run'),
+               V2W_CONTAINER_SUFFIX=f'eval-{tag}')
+    # Podman, esbuild and browser runtimes size thread pools from the host.
+    # Share a small CPU set per worker on many-core login nodes.
+    available = sorted(os.sched_getaffinity(0))
+    workers = run.site['judge']['workers']
+    if type(workers) is not int or workers < 1:
+        raise ValueError('judge.workers must be a positive integer.')
+    worker_cpus = available[:4 * workers]
+    os.sched_setaffinity(0, worker_cpus)
+    env['V2W_EVAL_CPU_LIST'] = ','.join(map(str, worker_cpus))
+    destination = run.base/'verification'/args.project if args.project else run.base/'evaluation'
+    cmd = [ACTOR/'local_qwen38/level1/evaluation/evaluate.py', '--site',SITE,
+           '--input',output,'--output',destination,'--datasets',run.paths['datasets'],'--tasks',TASKS]
+    if args.project:
+        cmd.extend(['--project', args.project])
+    if args.retry_errors:
+        cmd.append('--retry-errors')
+    python = run.paths['benchmark_python']
+    os.execve(python, [python, *cmd], env)
+
+
+if __name__ == '__main__':
+    try:
+        sys.exit(main())
+    except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as error:
+        sys.exit(str(error))

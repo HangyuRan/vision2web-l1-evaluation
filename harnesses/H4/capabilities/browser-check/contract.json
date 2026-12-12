@@ -1,0 +1,122 @@
+{
+  "id": "browser-check",
+  "description": "Capture responsive Chromium views, inspect DOM and resource failures, and smoke-test a local launcher.",
+  "scope": [
+    "website",
+    "page",
+    "component"
+  ],
+  "dependencies": [
+    "visual-inspection"
+  ],
+  "interfaces": [
+    {
+      "entrypoint": "scripts/check.py",
+      "protocol": "cli",
+      "inputs": {
+        "root": {
+          "type": "string",
+          "description": "Static preview directory, exclusive with start and url"
+        },
+        "start": {
+          "type": "string",
+          "description": "Bash launcher to execute, exclusive with root and url"
+        },
+        "url": {
+          "type": "string",
+          "description": "Already serving loopback HTTP(S) URL, exclusive with root and start"
+        },
+        "out": {
+          "type": "string",
+          "description": "Directory for screenshots, JSON report and owned server log"
+        },
+        "port": {
+          "type": "integer",
+          "description": "Port for the preview or launcher readiness check, defaults to 3000"
+        },
+        "path": {
+          "type": "string",
+          "description": "URL path for preview or launcher, defaults to /"
+        },
+        "view": {
+          "type": "array",
+          "description": "Optional repeatable desktop, tablet or mobile viewport names"
+        },
+        "selector": {
+          "type": "array",
+          "description": "Optional repeatable CSS selectors for browser measurements"
+        },
+        "actions": {
+          "type": "string",
+          "description": "Optional task Python file defining exercise(page, view)"
+        },
+        "timeout": {
+          "type": "integer",
+          "description": "Startup and browser operation timeout in seconds, defaults to 12"
+        },
+        "strict": {
+          "type": "boolean",
+          "description": "Fail on page diagnostics including resource failures and overflow"
+        },
+        "chromium": {
+          "type": "string",
+          "description": "Optional path to a Chromium executable"
+        },
+        "reference": {
+          "type": "string",
+          "description": "Optional directory containing desktop.jpg, tablet.jpg and mobile.jpg for selected viewports"
+        },
+        "scratch": {
+          "type": "string",
+          "description": "Optional parent for disposable Chromium storage, defaults to TMPDIR or out"
+        },
+        "reveal": {
+          "type": "array",
+          "description": "Optional repeatable trigger and target CSS pairs to assert a hidden target becomes visible after a click in each selected view"
+        },
+        "reveal_in": {
+          "type": "array",
+          "description": "Optional repeatable view, trigger CSS and target CSS triplets for hidden-to-visible assertions in individual selected viewports"
+        },
+        "capture_revealed": {
+          "type": "boolean",
+          "description": "Perform reveal before DOM inspection and capture in views with a configured reveal or reveal-in assertion."
+        },
+        "no_screenshots": {
+          "type": "boolean",
+          "description": "Run DOM and interaction checks without PNGs. Incompatible with reference."
+        },
+        "wait_for": {
+          "type": "string",
+          "description": "Optional CSS selector that must be visible before DOM inspection and capture in each selected view."
+        }
+      },
+      "outputs": {
+        "report": {
+          "type": "object",
+          "description": "report.json with viewport metrics and overflow candidates, interaction results and captured state, responsive preview readiness or launcher verification, and optional comparison metadata"
+        },
+        "artifacts": {
+          "type": "array",
+          "description": "Full-page PNGs, optional aligned comparison boards, and server.log when the tool owns the server"
+        },
+        "exit": {
+          "type": "integer",
+          "description": "Zero on successful checks or one on startup, page, comparison, interaction, or strict diagnostic failures"
+        }
+      }
+    }
+  ],
+  "runtime_requirements": {
+    "packages": [
+      "playwright"
+    ],
+    "commands": [
+      "python3",
+      "bash"
+    ]
+  },
+  "limitations": [
+    "Requires Linux and usable Chromium. External HTTP requests are blocked. Launcher mode uses the existing filesystem and base dependencies."
+  ]
+}

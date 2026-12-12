@@ -1,0 +1,66 @@
+{
+  "id": "visual-inspection",
+  "description": "Inventory local assets and inspect image dimensions, regions, colors and visual comparisons.",
+  "scope": [
+    "shared",
+    "page",
+    "component",
+    "element"
+  ],
+  "dependencies": [],
+  "interfaces": [
+    {
+      "entrypoint": "scripts/visual.py",
+      "protocol": "cli",
+      "inputs": {
+        "operation": {
+          "type": "string",
+          "description": "assets, crop, or compare"
+        },
+        "paths": {
+          "type": "array",
+          "description": "Resource directory, image path, or reference and render paths"
+        },
+        "out": {
+          "type": "string",
+          "description": "Destination directory for assets or image file for crop and compare"
+        },
+        "box": {
+          "type": "array",
+          "description": "Optional X Y WIDTH HEIGHT region in original image pixels"
+        },
+        "point": {
+          "type": "array",
+          "description": "Optional repeatable original-image X Y sample coordinates for crop"
+        },
+        "zoom": {
+          "type": "integer",
+          "description": "Optional nearest-neighbor crop enlargement from 1 to 8"
+        }
+      },
+      "outputs": {
+        "summary": {
+          "type": "object",
+          "description": "JSON with paths, size, scale, or sample data for the selected operation"
+        },
+        "artifacts": {
+          "type": "array",
+          "description": "Inventory and contact sheets, region PNG, or aligned comparison image"
+        }
+      }
+    }
+  ],
+  "runtime_requirements": {
+    "packages": [
+      "Pillow",
+      "fonttools",
+      "Brotli"
+    ],
+    "commands": [
+      "python3"
+    ]
+  },
+  "limitations": [
+    "SVG metadata only. Raster sheets show the first frame. Comparison assumes equivalent page states."
+  ]
+}

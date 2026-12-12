@@ -1,0 +1,82 @@
+{
+  "id": "visual-inspection",
+  "description": "Inventory local assets and inspect image dimensions, regions, colors and visual comparisons.",
+  "scope": [
+    "shared",
+    "page",
+    "component",
+    "element"
+  ],
+  "dependencies": [],
+  "interfaces": [
+    {
+      "entrypoint": "scripts/visual.py",
+      "protocol": "cli",
+      "inputs": {
+        "operation": {
+          "type": "string",
+          "description": "assets, crop, or compare"
+        },
+        "paths": {
+          "type": "array",
+          "description": "Resource directory, image path, or reference and render paths"
+        },
+        "out": {
+          "type": "string",
+          "description": "Destination directory for assets or image file for compare. Optional PNG destination for crop."
+        },
+        "box": {
+          "type": "array",
+          "description": "Optional X Y WIDTH HEIGHT region in original image pixels"
+        },
+        "point": {
+          "type": "array",
+          "description": "Optional repeatable original-image X Y sample coordinates for crop"
+        },
+        "zoom": {
+          "type": "integer",
+          "description": "Optional nearest-neighbor crop enlargement from 1 to 8"
+        },
+        "scan": {
+          "type": "array",
+          "description": "Optional repeatable X1 Y1 X2 Y2 axis-aligned color scan in original image pixels for crop"
+        },
+        "match": {
+          "type": "string",
+          "description": "Optional RGB hex color for exact or tolerant scan runs. Without it, scan reports similar color bands of at least three pixels."
+        },
+        "ink_background": {
+          "type": "string",
+          "description": "Optional RGB background for row and column bands containing contrasting pixels in the selected box."
+        },
+        "tolerance": {
+          "type": "integer",
+          "description": "Maximum per-channel difference. Defaults to zero for matched scans, 12 for unfiltered scans and 24 for ink-only bands."
+        }
+      },
+      "outputs": {
+        "summary": {
+          "type": "object",
+          "description": "JSON with paths, size, scale, sample data, inclusive color runs or bands for the selected operation"
+        },
+        "artifacts": {
+          "type": "array",
+          "description": "Inventory and contact sheets, region PNG, or aligned comparison image"
+        }
+      }
+    }
+  ],
+  "runtime_requirements": {
+    "packages": [
+      "Pillow",
+      "fonttools",
+      "Brotli"
+    ],
+    "commands": [
+      "python3"
+    ]
+  },
+  "limitations": [
+    "SVG metadata only. Raster sheets show the first frame. Comparison assumes equivalent page states."
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {"hooks": [{"type": "command", "command": "python3 /workspace/.claude/hooks/delivery.py", "timeout": 3}]}
+    ],
+    "PreToolUse": [
+      {"matcher": "Bash|Write", "hooks": [{"type": "command", "command": "python3 /workspace/.claude/hooks/delivery.py", "timeout": 3}]}
+    ],
+    "PostToolUse": [
+      {"matcher": "Bash|Write|Edit", "hooks": [{"type": "command", "command": "python3 /workspace/.claude/hooks/delivery.py", "timeout": 3}]}
+    ],
+    "Stop": [
+      {"hooks": [{"type": "command", "command": "python3 /workspace/.claude/hooks/delivery.py", "timeout": 3}]}
+    ]
+  }
+}
