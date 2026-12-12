@@ -23,9 +23,13 @@ done
 Slurm queues twelve 8-task shards and one 4-task shard per condition. `status` shows progress and `start.sh` counts. Once all 13 shards have terminal results, collect them and run the CPU visual evaluator. Set `V2W_OPENAI_API_KEY` or `OPENAI_API_KEY` in the evaluation process environment.
 
 ```sh
-./l1 status h3
-./l1 collect h3
-./l1 evaluate h3
+export OPENAI_API_KEY="sk-..."
+
+for mode in no-h h0 h1 h2 h3 h4; do
+    ./l1 status "$mode"
+    ./l1 collect "$mode" || continue
+    ./l1 evaluate "$mode"
+done
 ```
 
 Replace `h3` with any other submitted mode. Repeating `submit` resumes unfinished work and skips queued and completed shards. The collector hard-links files into the combined inference directory, preserves relative in-tree symlinks, and skips sockets. All results live at `<storage_root>/runs/<mode>/`.
