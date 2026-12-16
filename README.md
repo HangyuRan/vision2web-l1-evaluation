@@ -9,6 +9,46 @@ Run the 100 frozen Vision2Web `webpage` tasks with Qwen3.8-27B and native Claude
 3. Copy `configs/site.example.json` to `configs/site.local.json`. Set `storage_root` to a writable location outside the checkout and set the paths to your assets and Python executables. Absolute paths work throughout. Relative asset paths are interpreted under `storage_root`, and a relative `storage_root` is interpreted under `configs/`. Point `paths.local_key` to an owner-readable file containing the local vLLM credential. Keep the credential file outside the checkout.
 4. Set `scheduler` to `slurm` or `local`. For Slurm, set the partition, account if required, CPUs, and memory in `slurm`. Use one four-GPU node per shard. With `local`, expose four GPUs before running `submit`. It processes shards sequentially in the foreground on that node. Use a second terminal for `status`.
 
+## Running `harnesses/H0` on Both Setups (Local Qwen3.8-27B & HY4 API)
+
+`harnesses/H0` is a 4-component harness (`orchestrator.md`, `capabilities/`, `agents/`, `hooks/` + `settings.json`) and works with both local vLLM serving and external API backends.
+
+### 1. Local Qwen3.8-27B server (this repo's `./l1` launcher)
+
+1. Pull latest `main` and configure `configs/site.local.json` (`scheduler: "local"` on a single 4-GPU server or `"slurm"` on a cluster; `container.engine: "docker"` on x86_64/H200 or `"podman"` on ARM64/GH200).
+2. Run preflight, inference, collection, and evaluation directly:
+
+```sh
+git pull origin main
+./l1 preflight h0 --task saskatoon
+./l1 submit h0
+./l1 status h0
+# Once all 13 shards finish:
+./l1 collect h0
+export OPENAI_API_KEY="sk-..."
+./l1 evaluate h0
+```
+
+`./l1` automatically mounts all 5 `harnesses/H0` entries read-only and pre-installs `Pillow` + `numpy` inside the container via `h_dependencies.py`.
+
+### 2. External API backend (e.g. HY4 API with Claude Code CLI)
+
+If you run Vision2Web L1 against an external API (such as HY4) instead of local vLLM, point Claude Code CLI to your API endpoint (`ANTHROPIC_BASE_URL`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_MODEL`, `ANTHROPIC_DEFAULT_{HAIKU,SONNET,OPUS}_MODEL`) and mount the 5 entries of `harnesses/H0/` read-only into the Actor container:
+
+```sh
+-v /path/to/harnesses/H0/orchestrator.md:/workspace/CLAUDE.md:ro \
+-v /path/to/harnesses/H0/capabilities:/workspace/.claude/skills:ro \
+-v /path/to/harnesses/H0/agents:/workspace/.claude/agents:ro \
+-v /path/to/harnesses/H0/hooks:/workspace/.claude/hooks:ro \
+-v /path/to/harnesses/H0/settings.json:/root/.claude/settings.json:ro
+```
+
+Checklist for API runs:
+- **Mount `agents/`**: required so `Agent(subagent_type="delivery-packager")` and `Agent(subagent_type="visual-auditor")` resolve.
+- **Mount `settings.json` at `/root/.claude/settings.json:ro`**: ensures `PostToolUse`, `Stop`, `PreCompact`, and `SessionStart` hooks fire reliably in headless `claude --print` mode.
+- **Container Python packages**: ensure `python3` inside the sandbox has `Pillow` and `numpy` installed (alongside Playwright/Chromium), as `proto_scan.py`, `resource_audit.py`, `capture_site.py`, and `diff_pages.py` import them directly.
+- **Evaluation parity**: keep the upstream `WEBPAGE_PROMPT`, `/workspace/prototypes/{desktop,tablet,mobile}.jpg`, `/workspace/resources/`, and the same per-task timeout, then score the delivered workspaces with the official Vision2Web L1 visual evaluator (`gpt-6-luna`, 300 viewports).
+
 ## Quickstart
 
 Run CPU preflight and inference for the conditions you need. Preflight verifies the dataset, model shards, image archive, harness contracts and live Actor mounts. It starts a real sandbox without using a GPU or calling the model.
