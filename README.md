@@ -14,7 +14,7 @@ Run the 100 frozen Vision2Web `webpage` tasks with Qwen3.8-27B and native Claude
 Run CPU preflight and inference for the conditions you need. Preflight verifies the dataset, model shards, image archive, harness contracts and live Actor mounts. It starts a real sandbox without using a GPU or calling the model.
 
 ```sh
-for mode in no-h h0 h1 h2 h3 h4; do
+for mode in no-h h0; do
     ./l1 preflight "$mode" --task saskatoon || break
     ./l1 submit "$mode" || break
 done
@@ -25,7 +25,7 @@ Slurm queues twelve 8-task shards and one 4-task shard per condition. `status` s
 ```sh
 export OPENAI_API_KEY="sk-..."
 
-for mode in no-h h0 h1 h2 h3 h4; do
+for mode in no-h h0; do
     ./l1 status "$mode"
     ./l1 collect "$mode" || continue
     ./l1 evaluate "$mode"
@@ -51,7 +51,7 @@ Use different mode names for different time budgets. The per-task default is 7,2
 
 The first successful asset validation freezes `actor-config.json`, `mode.json`, and, for harness runs, the `h-used/` snapshot. Omit `--timeout` on resume to reuse the saved value. Use a new mode for a different timeout or harness. The snapshot is checked by content and file mode.
 
-## How H = (O, C, G) Integrates with Vision2Web Level 1
+## How H = (O, C, A, G) Integrates with Vision2Web Level 1
 
 ```text
 H/
@@ -61,9 +61,11 @@ H/
 │       ├── SKILL.md
 │       ├── contract.json
 │       └── scripts/
+├── agents/                      A, optional Claude Code subagents
+│   ├── delivery-packager.md
+│   └── visual-auditor.md
 ├── settings.json                G, optional hook registrations
 └── hooks/                       G, optional hook scripts
-    └── delivery.py
 ```
 
 Without `--h`, `no-h` and `no-h-*` set `V2W_NO_CUSTOM_H=1` and have zero custom harness mounts. Modes `h0` through `h4` and names such as `h3-2h` infer `harnesses/H0` through `harnesses/H4` case-insensitively. Explicit `--h` takes precedence. For any other mode, pass the custom directory to both `preflight` and `submit`.

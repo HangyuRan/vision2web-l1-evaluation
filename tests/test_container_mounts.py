@@ -33,14 +33,15 @@ class MountTests(unittest.TestCase):
         return json.loads(result.stdout)
 
     def test_formal_h_read_only_and_dependency_cache(self):
-        h = ROOT / 'harnesses/H3'
+        h = ROOT / 'harnesses/H0'
         for engine in ('docker', 'podman'):
             with self.subTest(engine=engine):
                 args = self.create(engine, h)
                 for source, dest in [('orchestrator.md', '/workspace/CLAUDE.md'),
                                      ('capabilities', '/workspace/.claude/skills'),
-                                     ('settings.json', '/workspace/.claude/settings.json'),
-                                     ('hooks', '/workspace/.claude/hooks')]:
+                                     ('settings.json', '/root/.claude/settings.json'),
+                                     ('hooks', '/workspace/.claude/hooks'),
+                                     ('agents', '/workspace/.claude/agents')]:
                     self.assertIn(f'{h / source}:{dest}:ro', args)
                 self.assertIn(f'{self.root / "pip"}:/var/cache/v2w-h-pip:rw', args)
                 self.assertNotIn('V2W_NO_CUSTOM_H=1', args)

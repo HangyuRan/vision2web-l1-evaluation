@@ -1,0 +1,25 @@
+{
+  "id": "site-capture",
+  "description": "Headless-Chromium multi-viewport capture of the built site: full-page screenshots at 1920/1024/375 widths plus a health report (horizontal overflow, broken images, console errors, rendered page heights). Self-contained; serves the site root itself on a free port.",
+  "scope": ["website"],
+  "dependencies": [],
+  "interfaces": [
+    {
+      "entrypoint": "scripts/capture_site.py",
+      "protocol": "cli",
+      "inputs": {
+        "root": {"type": "string", "description": "--root: site root directory to serve (ignored when --url is given)."},
+        "url": {"type": "string", "description": "--url (optional): already-running server URL to capture from instead of starting a local server."},
+        "out": {"type": "string", "description": "--out: output directory for desktop/tablet/mobile.png and report.json."}
+      },
+      "outputs": {
+        "pngs": {"type": "array", "description": "Full-page screenshots <out>/desktop.png, <out>/tablet.png, <out>/mobile.png."},
+        "report": {"type": "object", "description": "<out>/report.json: per-viewport rendered_h/rendered_w, horizontal_overflow_px, brokenImages, console_errors, failed_requests."}
+      }
+    }
+  ],
+  "runtime_requirements": {
+    "packages": [],
+    "commands": ["python3"]
+  }
+}

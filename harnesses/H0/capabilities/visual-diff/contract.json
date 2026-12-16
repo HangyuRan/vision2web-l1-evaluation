@@ -1,0 +1,27 @@
+{
+  "id": "visual-diff",
+  "description": "Prototype-vs-render comparison for all three viewports: overall and per-band pixel difference (MAD), page-height drift, and side-by-side worst-band crop strips that locate the CSS to fix.",
+  "scope": ["website"],
+  "dependencies": ["site-capture"],
+  "interfaces": [
+    {
+      "entrypoint": "scripts/diff_pages.py",
+      "protocol": "cli",
+      "inputs": {
+        "proto_dir": {"type": "string", "description": "--proto-dir: directory of prototype images (desktop/tablet/mobile, .jpg or .png), used together with --render-dir."},
+        "render_dir": {"type": "string", "description": "--render-dir: directory of rendered PNGs produced by site-capture."},
+        "proto": {"type": "string", "description": "--proto: single prototype image (single-pair mode, used with --render)."},
+        "render": {"type": "string", "description": "--render: single rendered image (single-pair mode, used with --proto)."},
+        "crops": {"type": "string", "description": "--crops: output directory for <name>_worst_bands.png side-by-side strips (optional)."}
+      },
+      "outputs": {
+        "json": {"type": "array", "description": "Per viewport: overall_mad, height_delta, worst_bands (band, y0, y1, mad), crop_image path; printed to stdout."},
+        "crops": {"type": "array", "description": "<crops>/<name>_worst_bands.png: stacked strips (prototype | red divider | render) of the worst bands."}
+      }
+    }
+  ],
+  "runtime_requirements": {
+    "packages": [],
+    "commands": ["python3"]
+  }
+}

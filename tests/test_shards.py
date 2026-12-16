@@ -112,12 +112,11 @@ class ShardsTest(unittest.TestCase):
 
     def test_inferred_harnesses_and_explicit_precedence(self):
         self.local_site()
-        for mode, expected in [('no-h', None), ('NO-H-2h', None), ('h0', 'H0'), ('H1', 'H1'),
-                               ('h2', 'H2'), ('h3-2h', 'H3'), ('h4', 'H4')]:
+        for mode, expected in [('no-h', None), ('NO-H-2h', None), ('h0', 'H0'), ('H0-2h', 'H0')]:
             with self.subTest(mode=mode):
                 harness = shards.Run(mode).selected_h()
                 self.assertEqual(harness.name if harness else None, expected)
-        external = shards.ROOT/'harnesses/H4'
+        external = shards.ROOT/'harnesses/H0'
         self.assertEqual(shards.Run('no-h-test', external).selected_h(), external)
         with self.assertRaisesRegex(ValueError, 'Pass --h /path/to/H'):
             shards.Run('custom').selected_h()
@@ -125,16 +124,19 @@ class ShardsTest(unittest.TestCase):
     def test_preflight_freezes_harness_and_rejects_incompatible_resume(self):
         self.local_site()
         with patch('preflight.validate'), patch('preflight.preflight') as probe:
-            self.cli('preflight', 'h3-2h')
-            root = self.root/'runs/h3-2h'
+            alt_h = self.root / 'alt-h'
+            alt_h.mkdir()
+            (alt_h / 'orchestrator.md').write_text('alt')
+            self.cli('preflight', 'h0-2h')
+            root = self.root/'runs/h0-2h'
             self.assertEqual(probe.call_args.args[0]['V2W_H0_DIR'], str(root/'h-used'))
-            self.assertEqual(shards.read(root/'mode.json')['mode'], 'h3-2h')
+            self.assertEqual(shards.read(root/'mode.json')['mode'], 'h0-2h')
             self.assertEqual(shards.read(root/'actor-config.json')['task_timeout_seconds'], 7200)
             with self.assertRaisesRegex(ValueError, 'harness'):
-                self.cli('preflight', 'h3-2h', '--h', str(shards.ROOT/'harnesses/H4'))
+                self.cli('preflight', 'h0-2h', '--h', str(alt_h))
             self.cli('preflight', 'no-h')
             with self.assertRaisesRegex(ValueError, 'harness'):
-                self.cli('preflight', 'no-h', '--h', str(shards.ROOT/'harnesses/H3'))
+                self.cli('preflight', 'no-h', '--h', str(shards.ROOT/'harnesses/H0'))
 
     def test_collect_preserves_relative_links_and_skips_socket(self):
         source, target = self.root/'src', self.root/'dst'
@@ -160,7 +162,7 @@ class ShardsTest(unittest.TestCase):
         site = shards.read(shards.SITE)
         site['scheduler'] = 'local'
         shards.SITE.write_text(json.dumps(site))
-        run = shards.Run('h3')
+        run = shards.Run('h0')
         run.prepare(None, lambda *_: None)
         group, names = shards.groups(run.base, run.tasks)[0]
         state = group/'inference/_control/state.json'

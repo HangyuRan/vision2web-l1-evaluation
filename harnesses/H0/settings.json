@@ -1,13 +1,50 @@
 {
   "hooks": {
-    "UserPromptSubmit": [
-      {"hooks": [{"type": "command", "command": "python3 /workspace/.claude/hooks/delivery.py", "timeout": 3}]}
-    ],
     "PostToolUse": [
-      {"matcher": "Bash", "hooks": [{"type": "command", "command": "python3 /workspace/.claude/hooks/delivery.py", "timeout": 3}]}
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 /workspace/.claude/hooks/delivery_guard.py",
+            "timeout": 10
+          }
+        ]
+      }
     ],
     "Stop": [
-      {"hooks": [{"type": "command", "command": "python3 /workspace/.claude/hooks/delivery.py", "timeout": 3}]}
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 /workspace/.claude/hooks/stop_guard.py",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 /workspace/.claude/hooks/compact_state.py",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 /workspace/.claude/hooks/compact_restore.py",
+            "timeout": 10
+          }
+        ]
+      }
     ]
   }
 }

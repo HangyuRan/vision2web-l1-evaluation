@@ -173,8 +173,9 @@ def validate_h(h):
     graph = {}
     scripts = set()
     hooks = h / 'hooks'
-    for directory in (caps, hooks):
-        if directory == hooks and not (hooks.exists() or hooks.is_symlink()):
+    agents = h / 'agents'
+    for directory in (caps, hooks, agents):
+        if directory in (hooks, agents) and not (directory.exists() or directory.is_symlink()):
             continue
         if not contained(directory, h).is_dir():
             raise ValueError(f'Missing H directory: {directory}')
@@ -275,14 +276,15 @@ def live_inventory():
     import PIL
     import numpy
     root = Path('/workspace')
-    settings = root / '.claude/settings.json'
+    settings = Path('/root/.claude/settings.json')
     instructions = Path('/root/.claude/CLAUDE.md')
     orchestrator = root / 'CLAUDE.md'
     skills = root / '.claude/skills'
     hooks = root / '.claude/hooks'
+    agents = root / '.claude/agents'
     mountinfo = [line.split() for line in Path('/proc/self/mountinfo').read_text().splitlines()]
     points = {row[4]: row[5].split(',') for row in mountinfo}
-    locations = map(str, [orchestrator, skills, hooks, settings, instructions])
+    locations = map(str, [orchestrator, skills, hooks, agents, settings, instructions])
     return {
         **actor_inputs(root),
         'workflow_visible': any(root.rglob('workflow.json')),
@@ -297,7 +299,7 @@ def live_inventory():
         'no_custom_h_env': os.environ.get('V2W_NO_CUSTOM_H'),
         'orchestrator_sha256': digest(orchestrator), 'skills_present': skills.is_dir(),
         'skills': tree(skills), 'settings_sha256': digest(settings), 'hooks_present': hooks.is_dir(),
-        'hooks': tree(hooks),
+        'hooks': tree(hooks), 'agents_present': agents.is_dir(), 'agents': tree(agents),
         'h_mounts': {p: ('ro' if 'ro' in points[p] else 'rw') for p in locations if p in points},
         'native_playwright_skill': digest(Path('/root/.claude/skills/playwright-cli/SKILL.md')),
         'claude': shutil.which('claude'), 'python': sys.executable,
@@ -315,7 +317,9 @@ def expected_h(h):
     mounts = {}
     if h:
         mounts = {'/workspace/CLAUDE.md': 'ro', '/workspace/.claude/skills': 'ro'}
-        for source, target in [('hooks', '/workspace/.claude/hooks'), ('settings.json', '/workspace/.claude/settings.json')]:
+        for source, target in [('hooks', '/workspace/.claude/hooks'),
+                               ('agents', '/workspace/.claude/agents'),
+                               ('settings.json', '/root/.claude/settings.json')]:
             if (h / source).exists():
                 mounts[target] = 'ro'
     return {
@@ -324,6 +328,7 @@ def expected_h(h):
         'skills_present': bool(h), 'skills': tree(h / 'capabilities') if h else {},
         'settings_sha256': digest(h / 'settings.json') if h else None,
         'hooks_present': bool(h and (h / 'hooks').is_dir()), 'hooks': tree(h / 'hooks') if h else {},
+        'agents_present': bool(h and (h / 'agents').is_dir()), 'agents': tree(h / 'agents') if h else {},
     }
 
 

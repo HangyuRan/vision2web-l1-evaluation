@@ -1,0 +1,33 @@
+{
+  "id": "proto-audit",
+  "description": "Bounded pre-build inspection: structural scan of prototype images (size, palette, sections, margins) and inventory of supplied local assets (image dims, font families) with an unused/missing reference cross-check.",
+  "scope": ["shared"],
+  "dependencies": [],
+  "interfaces": [
+    {
+      "entrypoint": "scripts/proto_scan.py",
+      "protocol": "cli",
+      "inputs": {
+        "images": {"type": "array", "description": "Prototype image paths to scan, one positional argument each (typically desktop/tablet/mobile)."}
+      },
+      "outputs": {
+        "json": {"type": "object", "description": "Per image: size, palette (hex/rgb/area_pct), sections (y0/y1/h, bg, lum, ink_pct), divider_lines, margins; printed to stdout."}
+      }
+    },
+    {
+      "entrypoint": "scripts/resource_audit.py",
+      "protocol": "cli",
+      "inputs": {
+        "resources": {"type": "string", "description": "--resources: directory of supplied local assets."},
+        "workspace": {"type": "string", "description": "--workspace (optional): workspace root enabling the unused_supplied / referenced_but_absent cross-check."}
+      },
+      "outputs": {
+        "json": {"type": "object", "description": "Asset inventory (images with w/h/aspect, fonts with family/style/weight when parseable, other files) plus unused_supplied and referenced_but_absent lists; printed to stdout."}
+      }
+    }
+  ],
+  "runtime_requirements": {
+    "packages": ["fonttools", "brotli"],
+    "commands": ["python3"]
+  }
+}

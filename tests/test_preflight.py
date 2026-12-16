@@ -65,12 +65,12 @@ class PreflightTests(unittest.TestCase):
 
     @unittest.skipUnless(importlib.util.find_spec('jsonschema'), 'Run with jsonschema in benchmark Python')
     def test_every_formal_harness_validates(self):
-        for name in ('H0', 'H1', 'H2', 'H3', 'H4'):
-            with self.subTest(name=name):
-                harness = preflight.ROOT / 'harnesses' / name
-                self.assertEqual(set(p.name for p in harness.iterdir()),
-                                 {'orchestrator.md', 'capabilities', 'settings.json', 'hooks'})
-                self.assertEqual(list((harness / 'hooks').iterdir()), [harness / 'hooks/delivery.py'])
+        harnesses = sorted(p for p in (preflight.ROOT / 'harnesses').iterdir() if p.is_dir())
+        self.assertTrue(harnesses)
+        for harness in harnesses:
+            with self.subTest(name=harness.name):
+                self.assertTrue({'orchestrator.md', 'capabilities', 'settings.json', 'hooks', 'agents'}.issubset(
+                    {p.name for p in harness.iterdir()}))
                 self.assertTrue(preflight.validate_h(harness)['capabilities'])
 
     def test_unmounted_or_writable_h_cannot_pass_live_probe(self):
