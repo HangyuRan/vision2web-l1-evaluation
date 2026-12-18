@@ -135,7 +135,7 @@ The Docker compatibility wrapper creates these mounts from the snapshot. Custom 
 | Tested serving stack | Python `3.11.16`, vLLM `0.33.0`, torch `2.14.0+cu132`, transformers `5.20.2` |
 | Precision and model length | `bfloat16`, `262144` |
 | Reasoning and tools | `qwen3`, automatic tool choice, `qwen3_coder` |
-| Reasoning effort map | `high → xhigh`, `max → xhigh` |
+| Reasoning effort map | `high → high`, `max → high` |
 | GPU layout | 4 GPUs, TP `1`, 2 Actor workers per replica, 8 concurrent Actors per node |
 | KV memory and batching | GPU memory utilization `0.88`, max sequences `4`, max batched tokens `4096` |
 | Multimodal limits | Video `0`, skip multimodal profiling |
@@ -152,7 +152,7 @@ vllm serve /path/to/Qwen3.8-27B \
   --max-num-seqs 4 --max-num-batched-tokens 4096 \
   --limit-mm-per-prompt '{"video": 0}' --skip-mm-profiling \
   --reasoning-parser qwen3 --enable-auto-tool-choice --tool-call-parser qwen3_coder \
-  --reasoning-effort-map '{"high": "xhigh", "max": "xhigh"}'
+  --reasoning-effort-map '{"high": "high", "max": "high"}'
 ```
 
 ### Claude Code Actor
@@ -163,7 +163,7 @@ vllm serve /path/to/Qwen3.8-27B \
 | CLI | `claude --print --verbose --output-format stream-json --include-partial-messages --dangerously-skip-permissions`, prompt on stdin |
 | Local API | `ANTHROPIC_BASE_URL` points to the replica, `ANTHROPIC_AUTH_TOKEN` contains the local vLLM credential |
 | Model routing | `ANTHROPIC_MODEL`, `ANTHROPIC_DEFAULT_HAIKU_MODEL`, `ANTHROPIC_DEFAULT_SONNET_MODEL`, `ANTHROPIC_DEFAULT_OPUS_MODEL` all set to `Qwen3.8-27B` |
-| Reasoning | `CLAUDE_CODE_EFFORT_LEVEL=high`, mapped to `xhigh` by vLLM |
+| Reasoning | `CLAUDE_CODE_EFFORT_LEVEL=high`, mapped 1:1 to `high` by vLLM (not `xhigh`) |
 | Context | `CLAUDE_CODE_AUTO_COMPACT_WINDOW=200000`, `CLAUDE_CODE_MAX_CONTEXT_TOKENS=200000` |
 | Output | `CLAUDE_CODE_MAX_OUTPUT_TOKENS=64000` |
 | Stream idle timeout | `CLAUDE_STREAM_IDLE_TIMEOUT_MS=3600000` |
